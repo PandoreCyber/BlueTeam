@@ -1,0 +1,226 @@
+FICHE INCIDENT — Silver Ticket (TGS forgé)
+
+Résumé technique
+Un Silver Ticket est un Ticket-Granting Service (TGS) falsifié signé avec le hash du compte de service (SPN) ciblé. L’attaquant forge un ticket pour accéder à un service spécifique (SMB, MSSQL, HTTP, etc.) sans interroger le KDC.
+
+---
+
+1. Contexte et prérequis
+
+* Prérequis attaquant : obtention du hash NTLM/clé du compte de service (via credential dumping, compromission de backup, abus d’outillage, ou récupération hors ligne) ou accès à la clé de service.
+* Outils courants : Mimikatz ('kerberos::golden' / 'kerberos::ptt' / 'kerberos::tgt' variants), Rubeus ('silver' techniques), Impacket.
+* Impact : accès direct à un service ciblé (SMB, MSSQL, IIS, etc.) sous l’identité voulue, pouvant faciliter accès lateral, exfiltration, ou persistence ciblée.
+* Différence Golden vs Silver : Golden utilise clé KRBTGT (domaine entier) → accès global. Silver utilise hash d’un compte de service → accès ciblé sur le service associé au SPN.
+
+---
+
+2. Signaux et indicateurs de compromission (quoi rechercher en priorité)
+
+* Présentation d’un ticket de service (TGS) pour un SPN donné depuis un hôte inhabituel.
+* Événements Windows pertinents :
+
+  * 4769 — A Kerberos service ticket was requested.
+
+    * Rechercher 'ServiceName' / 'ServiceID' correspondant au SPN ciblé.
+    * Comparer 'TicketEncryptionType' et 'TicketOptions' (valeurs atypiques, RC4 usage).
+  * 4624 — Logon success (type 3 ou 10) corrélé à compte de service.
+  * 4648 — Logon using explicit credentials (possible PtT presentation).
+  * 4776 — NTLM authentication attempts (si fallback NTLM utilisé).
+* Usage d’un compte de service depuis une machine qui n’est pas le serveur applicatif attendu.
+* Présence de commandes Rubeus / Mimikatz dans les logs EDR / Sysmon (ProcessCreate, CommandLine).
+* Requêtes SMB/IPC authentifiées depuis hôtes non référencés pour ce service.
+* Anomalies d’encryption type (RC4 des tickets signant par hash NTLM plutôt que AES).
+
+---
+
+3. Données à collecter immédiatement (préserver preuve)
+
+* Sur hôte(s) où le ticket a été présenté : logs de sécurité (evtx), Sysmon events (ProcessCreate, NetworkConnect, Event ID 10/11/3), dump mémoire si processus suspect (avant reboot).
+* Sur le serveur de service ciblé : logs d’accès, authentication logs, Security.evtx (4769, 4624), SMB logs.
+* Sur endpoints d’origine : process tree, ligne de commande, fichiers exécutés, connexions réseau (PCAP si possible).
+* Liste des comptes de service ayant SPN (export AD) et les hôtes normalement autorisés à utiliser ces SPN.
+* Exports d’événements 4769/4624 dans la fenêtre d’alerte.
+* EDR artifacts : modules chargés, DLL injection, création de processus enfant anormaux.
+
+---
+
+4. Méthode d’investigation (pas-à-pas)
+
+Étape A — Détection et tri initial
+
+* Extraire tous les événements 4769 pour la fenêtre temporelle suspecte ; regrouper par 'ServiceName', 'AccountName', 'ClientAddress'.
+* Repérer occurrences de 'ClientAddress' ou 'ServiceName' non attendues (hôte source non autorisé).
+* Rechercher processus gourmands d’IO ou outils d’exfiltration sur l’hôte source.
+
+Étape B — Identifier le compte de service et l’origine du hash
+
+* Lister le compte de service ('AccountName') et les SPN associés :
+
+  '''powershell
+  Get-ADUser -Filter {servicePrincipalName -like "*"} -Properties servicePrincipalName | 
+    Where-Object { $_.servicePrincipalName -ne $null } |
+    Select-Object SamAccountName,servicePrincipalName
+  '''
+* Vérifier si le compte de service a récemment eu son mot de passe modifié ou si des backups/extractions l’ont exposé.
+* Examiner l’hôte source pour traces de credential dumping (proc dump, lsass access, procdump, comsvcs usage).
+
+Étape C — Analyser les tickets et la logique d’usage
+
+* Pour chaque 4769 : examiner 'TicketEncryptionType', 'TicketOptions', 'TicketEndTime'.
+
+  * Silver tickets forgés peuvent utiliser RC4 (encryption type 0x17 / 23) plus fréquemment que AES.
+* Relever les services accédés après présentation du ticket : quels fichiers, bases, commandes ont été exécutés ?
+* Corréler avec logs applicatifs (ex. accès à bases de données, opérations sensibles).
+
+Étape D — Étendue et compromis latéral
+
+* Identifier autres hôtes où le même 'AccountName'/SPN a été utilisé récemment.
+* Rechercher evidence d’utilisation de ces tickets pour actions plus larges (création de comptes, dump de bases, exfiltration).
+* Vérifier si l’attaquant a escaladé via le service compromis (par ex. MSSQL → accès DB contenant credentials).
+
+---
+
+5. Requêtes SIEM / Rules (exemples)
+
+Splunk
+
+'''spl
+index=wineventlog EventCode=4769
+| rex "Service Name:\s+(?<ServiceName>[\S]+)"
+| stats count by ServiceName, Account_Name, IpAddress, TicketEncryptionType
+| where IpAddress NOT IN (<list_expected_hosts>) OR TicketEncryptionType="23" OR count > 10
+'''
+
+Sigma
+
+'''yaml
+title: Possible Silver Ticket (Service Ticket Forgery)
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4769
+  condition: selection and not host_in_service_host_list
+level: high
+tags:
+  - attack.credential_access
+  - attack.kerberos
+'''
+
+KQL (Sentinel)
+
+'''kql
+SecurityEvent
+| where EventID == 4769
+| extend svc = tostring(parse_xml(EventData).EventData.Data[?(@.Name=='ServiceName')])
+| where svc != "" and Computer !in ('EXPECTED-SERVICE-HOST1','EXPECTED-SERVICE-HOST2')
+| project TimeGenerated, Computer, Account, svc, ClientAddress, TicketEncryptionType
+'''
+
+EDR rule (process)
+
+* Detect 'ProcessCreate' where 'Image' in ('mimikatz.exe', 'rubeus.exe', 'powershell.exe') and 'CommandLine' contains 'kerberos::' or 'ptt' or 'ticket' or 'silver'.
+
+Network detection
+
+* Alert on SMB authentication successes from unusual clients to service hosts (compare to baseline).
+
+---
+
+6. Actions de réponse immédiate (confinement)
+
+* Isoler l’hôte source (NAC, firewall) et bloquer ses accès réseau.
+* Suspendre le compte de service si possible (temporaire) et documenter impact métier.
+* Capturer mémoire et logs sur l’hôte source et sur le serveur ciblé.
+* Révoquer sessions actives sur le service si possible (arrêter service, vider sessions, restart service) — attention à l’impact.
+* Mettre en quarantaine toute donnée ou exfiltration en cours.
+
+---
+
+7. Remédiation complète (réduction de l’impact sur Silver Ticket)
+
+* Changer le mot de passe du compte de service ciblé (force password reset).
+
+  * Après changement, redéployer le nouveau secret là où il est utilisé (services, app pools, scheduled tasks).
+* Supprimer/rotater toutes les clés ou secrets compromis (certificats, keytabs, fichiers de configuration).
+* Vérifier et corriger toutes les configurations stockant des credentials en clair.
+* Si mot de passe de compte de service a été exfiltré via un endpoint compromis, re-imager ce endpoint après capture d’artefacts.
+* Pour SPNs liés à comptes de service gérés, envisager l’utilisation de Managed Service Accounts (gMSA) pour réduire gestion manuelle de mots de passe.
+* Vérifier et appliquer politiques : interdire NTLM si possible, forcer AES-only Kerberos crypto (si compatible), désactiver RC4 fallback.
+
+Remarque : Silver Ticket n’est pas remédié par rotation KRBTGT — il faut changer le secret du compte de service ciblé.
+
+---
+
+8. Durcissement & prévention
+
+* Limiter l’utilisation de comptes de service : attribuer uniquement aux hôtes nécessaires.
+* Restreindre l’usage et stockage de credentials (vaults, gMSA, Managed Identity).
+* Activer et analyser 'TicketEncryptionType' et forcer AES en environnement si possible.
+* Auditer et réduire comptes ayant SPN si non nécessaires.
+* Surveiller : authentications Kerberos pour comptes de service depuis hôtes non listés ; augmentation des tentatives 4769.
+* Déployer protections EDR pour détecter credential dumping et commandes Rubeus/Mimikatz.
+* Appliquer segmentation réseau : les services critiques acceptent connexions uniquement depuis hôtes applicatifs connus.
+
+---
+
+9. Indicateurs techniques (IoC)
+
+* 'ServiceName'/SPN accédé depuis 'ClientAddress' non attendu.
+* 'TicketEncryptionType' = RC4 (0x17 / 23) où AES attendu.
+* Présence de 'Rubeus.exe' / 'mimikatz.exe' / commandes 'kerberos::tgt' / 'ptt' dans historiques proces.
+* Authentifications successives (4624) au service par comptes de service depuis plusieurs clients incohérents.
+* Logs d’app avec actions anormales juste après authentification Kerberos.
+
+---
+
+10. Commandes & outils utiles (collecte / vérification)
+
+* Lister comptes avec SPN :
+
+  '''powershell
+  Get-ADUser -Filter {servicePrincipalName -like "*"} -Properties servicePrincipalName | 
+    Select-Object SamAccountName, servicePrincipalName
+  '''
+* Vérifier SPN pour un compte :
+
+  '''powershell
+  Get-ADUser -Identity svc_account -Properties servicePrincipalName
+  '''
+* Changer mot de passe d’un compte de service :
+
+  '''powershell
+  Set-ADAccountPassword -Identity svc_account -Reset -NewPassword (ConvertTo-SecureString -AsPlainText "<NewP@ss>" -Force)
+  Enable-ADAccount -Identity svc_account
+  '''
+* Voir tickets Kerberos locaux :
+
+  '''
+  klist
+  klist sessions
+  '''
+* Examiner événements Kerberos (4769) :
+
+  '''powershell
+  Get-WinEvent -FilterHashtable @{LogName='Security'; ID=4769} -MaxEvents 1000 |
+    Where-Object { $_.Properties[?].Value -like "*ServiceName*" }
+  '''
+* Capturer mémoire LSASS (si evidence of credential dump) : 'procdump', 'DumpIt'.
+
+---
+
+11. Reporting et RETEX
+
+* Documenter : compte de service compromis, SPN, hôtes sources, actions entreprises, durée d’exposition, preuves collectées (evtx, PCAP, dumps).
+* Mettre à jour playbooks : ajouter checks pour 'TicketEncryptionType', baseline SPN usage, alerte sur 4769 depuis hôtes non autorisés.
+* Informer équipes application/DevOps pour rotation des secrets et vérification des store credentials.
+* Planifier revue régulière des comptes de service et migration vers gMSA / vaults.
+
+---
+
+Point d'ombre, pièges et remarques opérationnelles
+
+* Silver Ticket peut être silencieux : authentification normale côté service, donc la détection repose sur corrélation (origine du ticket, pattern d’usage).
+* Changer mot de passe d’un compte de service a un impact : planifier maintenance car nécessite mise à jour des services qui l’utilisent.
+* Forensic capture avant toute remediation destructive : dumps mémoire et évtx sur hôtes sources et services.
