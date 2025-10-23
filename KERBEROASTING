@@ -1,0 +1,235 @@
+FICHE INCIDENT — Kerberoasting (extraction offline de tickets de service)
+
+---
+
+Résumé technique
+Kerberoasting consiste à demander des tickets de service (TGS) pour des comptes avec SPN, extraire le ticket chiffré (basé sur le mot de passe du compte de service) puis casser le chiffrement hors ligne pour récupérer le mot de passe en clair.
+
+---
+
+1. Contexte et prérequis
+
+* Prérequis attaquant : un compte authentifié dans le domaine (compte utilisateur standard suffit).
+* Objectif attaquant : récupérer des hachages TGS chiffrés par la clé dérivée du mot de passe d’un compte de service, puis cracker hors ligne (hashcat, john).
+* Outils courants : Rubeus, Invoke-Kerberoast (PowerShell/PowerView), Impacket GetUserSPNs.py, Mimikatz.
+* Impact : compromission de comptes de service (pouvant mener à accès lateral, création de persistence, élévation si compte privilégié).
+
+---
+
+2. Signaux et indicateurs de compromission (quoi rechercher en priorité)
+
+* Volume anormal de requêtes TGS (EventID 4769) initiées par un même compte utilisateur.
+* Requêtes 4769 pour de nombreux SPN depuis un même client ou compte.
+* Requêtes 4769 provenant d’un compte atypique (compte non interactif, compte fraîchement créé).
+* Exfiltration de fichiers contenant des hachages Kerberos (formats krb5tgs$) vers endpoint externe.
+* Présence de processus/outils Rubeus, Invoke-Kerberoast, GetUserSPNs.py, mimikatz.exe sur endpoints.
+* Activité de cracking hors ligne sur serveur(s) internes (haute CPU, jobs de hashcat/john, fichiers .pot).
+
+Événements Windows à surveiller :
+
+* 4769 — A Kerberos service ticket was requested (champ ServiceName / AccountName important).
+* 4624 (logon) corrélé si ticket présenté ensuite pour accès.
+* 4688 / Sysmon ProcessCreate — création de processus liés à outils Kerberoast/Crack.
+
+---
+
+3. Données à collecter immédiatement (préserver preuve)
+
+* Exporter tous les événements 4769 (Security logs) sur la fenêtre temporelle concernée : AccountName, ServiceName (SPN), ClientAddress, TicketEncryptionType, TicketOptions, TicketExpires.
+* Sur endpoints suspects : process tree, ligne de commande (Sysmon 1), mémoire si processus suspect, fichiers temporaires (.ccache, .kirbi) ou exports TGS.
+* Rechercher et sauvegarder artefacts Rubeus/PowerShell logs, scripts Invoke-Kerberoast, GetUserSPNs outputs.
+* Identifier comptes de service ciblés (SPN list).
+* PCAP si possible (Kerberos over TCP/UDP 88) et logs réseau (proxy, firewall) pour exfiltrations.
+
+---
+
+4. Méthode d’investigation (pas-à-pas)
+
+Étape A — Identification initiale
+
+* Extraire et agréger tous les 4769 en période suspecte ; grouper par RequestingAccount & ServiceName & ClientAddress.
+* Détecter « requesters » qui demandent beaucoup de SPN ou qui ne devraient pas le faire.
+
+Étape B — Valider anomalie
+
+* Vérifier que le compte demandeur a des raisons métier d’obtenir ces TGS.
+* Examiner si les SPN ciblés correspondent à services sensibles (SQL, LDAP, HTTP, MSSQL, HTTP/SharePoint).
+
+Étape C — Rechercher outils et dumping
+
+* Sur endpoints clients sources : rechercher exécution de Rubeus/Invoke-Kerberoast/GetUserSPNs.
+* Examiner fichiers temporaires contenant hash TGS (format $krb5tgs$ ou .kirbi).
+* Vérifier présence d’activités de cracking (hashcat processes, consommation CPU élevée, fichiers pot).
+
+Étape D — Évaluer portée
+
+* Pour chaque SPN ciblé, lister hôtes utilisant ce compte de service et applications dépendantes.
+* Identifier si des mots de passe compromis ont été réutilisés pour authentification (4624, 4648) ou mouvement latéral.
+
+Étape E — Vérification post-crack
+
+* Si cracking confirmé (hash décodé), considérer le compte de service compromis et procéder à remédiation immédiate.
+
+---
+
+5. Requêtes SIEM / Règles de détection (exemples)
+
+Splunk
+
+'''spl
+index=wineventlog EventCode=4769
+| rex field=Message "Service Name:\s+(?<ServiceName>\S+)"
+| stats count as requests by Account_Name, ServiceName, IpAddress
+| where requests > 5
+| sort -requests
+'''
+
+Sigma
+
+'''yaml
+title: Suspicious Mass TGS Requests (Kerberoasting)
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4769
+  condition: selection
+  timeframe: 1h
+  aggregation:
+    - countby: [AccountName]
+    - threshold: 5
+falsepositives:
+  - Legitimate services performing batch requests (tune whitelist)
+level: high
+'''
+
+KQL (Azure Sentinel / Microsoft Sentinel)
+
+'''kql
+SecurityEvent
+| where EventID == 4769
+| extend ServiceName = tostring(parse_xml(EventData).EventData.Data[?(@.Name=='ServiceName')])
+| summarize cnt = count() by Account = Account, ServiceName, ClientIP = IpAddress, bin(TimeGenerated, 1h)
+| where cnt > 5
+'''
+
+EDR rule (process)
+
+* Alert on ProcessCreate where Image in ('Rubeus.exe', 'Invoke-Kerberoast.ps1', 'GetUserSPNs.py', 'mimikatz.exe') or PowerShell with command lines containing 'kerberoast', 'GetUserSPNs', 'Asktgt'.
+
+Network detection
+
+* Alert on large outbound transfers of files named like '*.kirbi', '*.ccache', '*.txt' from endpoints that recently performed many 4769 requests.
+
+---
+
+6. Exemple de requêtes forensic / PowerShell utiles
+
+Lister comptes de service (SPN) dans AD :
+
+'''powershell
+Get-ADUser -Filter {servicePrincipalName -ne "$null"} -Properties servicePrincipalName |
+  Select-Object SamAccountName, ServicePrincipalName
+'''
+
+Extraire tickets (test / lab) via Impacket GetUserSPNs :
+
+'''bash
+python3 GetUserSPNs.py domain/username:password -dc-ip <DC_IP> -outputfile tgs_hashes.txt
+'''
+
+Rubeus (extraction TGS) :
+
+'''
+Rubeus.exe kerberoast /user:<username> /nowrap
+'''
+
+(note: Rubeus peut demander des TGS et les exporter en format crackable)
+
+Vérifier événements 4769 via PowerShell :
+
+'''powershell
+Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4769; StartTime=(Get-Date).AddHours(-6)} | 
+  Select-Object TimeCreated, @{n='Account';e={$_.Properties[1].Value}}, @{n='ServiceName';e={$_.Properties[6].Value}}, @{n='ClientIP';e={$_.Properties[18].Value}}
+'''
+
+Trouver exécutions PowerShell suspectes :
+
+'''powershell
+Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-PowerShell/Operational'; Id=4104} | 
+  Where-Object { $_.Message -match "Invoke-Kerberoast|GetUserSPNs|Rubeus" }
+'''
+
+---
+
+7. Actions de réponse immédiate (confinement)
+
+* Isoler endpoints ayant initié un grand nombre de 4769 ou ceux ayant exécuté outils Kerberoast.
+* Bloquer comptes suspectés de lancer les requêtes (réinitialiser mot de passe si nécessaire).
+* Collecter preuves : Security.evtx, Sysmon logs, processus dumps, fichiers temporaires (.kirbi, .txt), PCAP.
+* Si cracking en cours détecté sur serveur interne, isoler ce serveur et arrêter processus de cracking.
+
+---
+
+8. Remédiation complète
+
+* Rotation immédiate des mots de passe des comptes de service affectés (SPN ciblés).
+
+  * Mettre à jour toutes les applications/services utilisant ces comptes (app pools, services, sched tasks).
+* Remplacer comptes de service par Managed Service Accounts (gMSA) ou utiliser vault (Azure Key Vault, HashiCorp Vault) pour stocker secrets et automatiser rotation.
+* Forcer mots de passe robustes (longueur, complexité) et interdire réutilisation.
+* Désactiver comptes inutiles et supprimer SPN non nécessaires.
+* Vérifier et corriger stockage de credentials en clair dans fichiers de configuration.
+* Re-imager endpoints compromis après capture d’artefacts.
+* Si compromission étendue, envisager audit complet des logs et rotation des credentials d’autres comptes sensibles.
+
+---
+
+9. Durcissement & prévention
+
+* Limiter exposition des comptes de service : réduire nombre de SPN, documenter usage.
+* Mettre en place MFA pour certaines opérations/privileges (même si Kerberos TGS requests restent possibles, MFA réduit lateral movement impact).
+* Enforcer longueur minimale et complexité des mots de passe pour comptes de service (résistance au cracking).
+* Désactiver chiffrement RC4 et forcer AES-only Kerberos si compatible (réduit facilité de cracking).
+* Monitorer systématiquement 4769 anomalies et mise en place d’alerte en temps réel.
+* Déployer EDR/AV pour bloquer exécution de Rubeus/Mimikatz et scripts Invoke-Kerberoast.
+* Appliquer segmentation réseau pour limiter propagation après compromission d’un compte de service.
+
+---
+
+10. Indicateurs techniques (IoC)
+
+* Process names / commands : 'Rubeus.exe', 'Invoke-Kerberoast.ps1', 'GetUserSPNs.py', 'mimikatz.exe' (kerberos/krbtgt/kerberos::tgsCrypt stuff).
+* Windows EventID 4769 with same AccountName requesting many ServiceName values.
+* Files: exports named '*.kirbi', 'tgs_hashes.txt', hash formats '$krb5tgs$*'.
+* Network: outbound transfer of hash files to external IPs, elevated CPU jobs consistent with cracking (hashcat).
+* PowerShell logs containing “Kerberoast”, “GetUserSPNs”, “TGS-REQ”.
+
+---
+
+11. Commandes & outils défensifs utiles
+
+* Requête 4769 Splunk/SIEM / PowerShell (voir section 5 & 6).
+* Bloquer exécutions de binaires connus via AppLocker/LDAPS and EDR.
+* Scanner endpoints pour fichiers exportés : 'find / -type f -name "*.kirbi" -or -name "tgs_hashes*"' (Linux) / PowerShell 'Get-ChildItem -Path C:\ -Include *.kirbi, tgs_hashes* -Recurse -ErrorAction SilentlyContinue'.
+* Vérifier jobs de hashcat/john : processus en cours (Task Manager / ps list).
+
+---
+
+12. Reporting et RETEX
+
+* Documenter : comptes demandeurs, SPN ciblés, endpoints impliqués, échantillons de TGS extraits (hashes), preuves de cracking (pot files), actions réalisées (isolation, rotation).
+* Mettre à jour playbooks SOC pour : alerte 4769 en masse, détection d’outils Rubeus/Invoke-Kerberoast, procédure de rotation de comptes de service.
+* Diffuser recommandations aux équipes DevOps/IAM : usage de gMSA/vault, éliminer stockage de credentials en clair, revue SPN.
+* Planifier audits réguliers des SPN et exercices Kerberoast en lab pour valider détection.
+
+---
+
+Point d'ombre, pièges et remarques opérationnelles
+
+* Kerberoasting exploite un comportement Kerberos normal : n’importe quel compte authentifié peut demander un TGS. La mitigation repose moins sur blocage de la requête que sur réduire la surface (passwords forts, gMSA) et améliorer détection comportementale.
+* Fausses positifs possibles : services légitimes effectuant demandes automatisées — maintenir liste blanche d’applicatifs connus.
+* Capture d’un grand nombre de TGS seuls n’indique pas forcément cracking effectif : rechercher export/cracking artifact pour confirmer compromission réelle.
+
+---
