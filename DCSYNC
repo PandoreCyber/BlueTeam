@@ -1,0 +1,238 @@
+# FICHE INCIDENT – DCSYNC (Vol de secrets Active Directory)
+
+---
+
+## 1. Contexte et objectif
+
+Une attaque DCSync consiste à simuler le comportement d’un contrôleur de domaine (DC) pour exfiltrer les hachages NTLM et secrets Kerberos depuis Active Directory, via les fonctions de réplication.
+Elle repose sur l’usage d’APIs Directory Replication Service (DRS) via RPC/LDAP et nécessite des privilèges équivalents à :
+
+* 'Replicating Directory Changes'
+* 'Replicating Directory Changes All'
+* 'Replicating Directory Changes In Filtered Set'
+
+Outils courants : Mimikatz, Impacket (secretsdump.py), Cobalt Strike, ADSync abuse.
+
+---
+
+## 2. Signaux initiaux de détection
+
+### Indicateurs typiques :
+
+* Connexions LDAP/RPC vers un DC depuis une machine non contrôleur.
+* Appels aux objets sensibles : 'ntds.dit', 'DS-Replication-Get-Changes'.
+* Utilisation de comptes à haut privilège sur hôtes non DC.
+* Logs Windows Security EventID :
+
+  * 4662 : « An operation was performed on an object » (avec 'Replication Changes').
+  * 4624 : Connexion réseau réussie (type 3) depuis un poste inhabituel.
+  * 4742 / 4728 / 4732 / 4756 : modifications de groupes privilégiés.
+  * 5136 : modification d’un objet AD (en cas de DCShadow associé).
+* Activité suspecte du service NTDS ou LSASS sur un poste client.
+
+---
+
+## 3. Étapes d’investigation
+
+### Étape 1 – Identifier la source
+
+* Filtrer les logs 4662 sur les DC :
+
+  '''
+  EventID=4662 AND ObjectType contains "replicating directory changes"
+  '''
+* Rechercher les machines non DC ayant initié ces requêtes :
+
+  '''
+  index=wineventlog EventCode=4662 
+  Message="Replicating Directory Changes"
+  | stats count by Account_Name, Workstation_Name, Computer, IpAddress
+  '''
+* Corréler avec les connexions réseau (4624 type 3) vers le DC :
+
+  '''
+  EventID=4624 AND LogonType=3 AND Workstation_Name!=<nom_DC>
+  '''
+
+### Étape 2 – Identifier le compte utilisé
+
+* Extraire 'AccountName' et 'SecurityID' des logs suspects.
+* Vérifier si le compte dispose des privilèges de réplication :
+
+  '''
+  Get-ADUser -Identity <user> -Properties ReplicatingDirectoryChanges*
+  Get-ADPermission -Identity "DC=domain,DC=local" | ? { $_.User -match "<user>" -and $_.ExtendedRights -match "Replicating" }
+  '''
+
+### Étape 3 – Corréler avec outils ou patterns connus
+
+* Indicateurs d’exécution Mimikatz :
+
+  * Commande : 'lsadump::dcsync /domain: /user:'
+  * Création de fichiers : '*.dmp', 'lsass.dmp', 'secrets.*'
+  * Process suspects : 'rundll32.exe', 'powershell.exe', 'mimikatz.exe', 'python.exe'
+* Indicateurs réseau :
+
+  * RPC endpoint : '135/TCP', '49152–65535/TCP'
+  * LDAP/LDAPS : '389', '636', '3268', '3269'
+  * DC Shadow (si combiné) : modification 'msDS-KeyVersionNumber' (event 5136).
+
+### Étape 4 – Vérifier les contrôleurs de domaine
+
+* Examiner les DC pour traces de réplication non initiée :
+
+  '''
+  repadmin /showrepl *
+  repadmin /replsummary
+  '''
+* Vérifier les journaux de réplication :
+
+  '''
+  Get-WinEvent -LogName "Directory Service" | ? { $_.Id -eq 4662 -or $_.Id -eq 5136 }
+  '''
+
+### Étape 5 – Vérifier propagation
+
+* Examiner si d’autres hôtes ont établi des sessions LDAP/RPC similaires.
+* Vérifier les connexions SMB, WMI ou PSRemoting associées.
+* Corréler avec logs EDR ou Sysmon :
+
+  * EventID 3 : connexions réseau.
+  * EventID 10 : accès LSASS.
+  * EventID 7 : chargement de modules suspects.
+
+---
+
+## 4. Détections et règles SIEM
+
+### Règle Splunk
+
+'''spl
+index=wineventlog (EventCode=4662 OR EventCode=4624) 
+| search Message="Replicating Directory Changes"
+| stats count by Computer, Account_Name, IpAddress
+| where Computer != "<liste_DC>"
+'''
+
+### Règle Sigma (YAML simplifiée)
+
+'''yaml
+title: DCSync Operation from Non-DC Host
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4662
+    ObjectType|contains: 'replicating directory changes'
+  filter_dc:
+    ComputerName|endswith: '$'  # Exclure DC
+  condition: selection and not filter_dc
+fields:
+  - ComputerName
+  - AccountName
+  - IpAddress
+level: high
+'''
+
+### Requête KQL (Microsoft Sentinel)
+
+'''kql
+SecurityEvent
+| where EventID == 4662
+| where TargetObject has_any ("replicating directory changes", "DS-Replication-Get-Changes")
+| where Computer !contains "DC"
+| summarize count() by Computer, Account, IpAddress, EventTime
+'''
+
+---
+
+## 5. Actions de réponse immédiate
+
+### Confinement
+
+* Isoler la machine émettrice de la requête DCSync du réseau.
+* Suspendre le compte utilisé pour la réplication suspecte.
+* Forcer l’expiration de tous les tickets Kerberos actifs :
+
+  '''
+  klist purge
+  '''
+
+### Contention et analyse
+
+* Capturer la mémoire si suspicion d’outils en exécution ('lsass', 'mimikatz').
+* Sauvegarder les journaux :
+
+  * 'C:\Windows\System32\winevt\Logs\Security.evtx'
+  * 'Directory Service.evtx'
+* Corréler avec les flux EDR (processus, mémoire, connexions).
+
+---
+
+## 6. Rétablissement
+
+* Réinitialiser les mots de passe de tous les comptes administratifs exposés.
+* Rotation des clés KRBTGT (x2) :
+
+  '''
+  Set-ADAccountPassword -Identity "krbtgt" -Reset -NewPassword (ConvertTo-SecureString -AsPlainText "<Password>" -Force)
+  '''
+
+  Attendre réplication complète, puis refaire la rotation.
+* Vérifier les permissions AD :
+
+  '''
+  Get-ADObject -LDAPFilter "(AdminCount=1)" | Get-ADPermission | ? {$_.ExtendedRights -match "Replicating"}
+  '''
+* Supprimer toute délégation de réplication non nécessaire.
+* Réévaluer les comptes de service avec privilèges étendus.
+
+---
+
+## 7. Renforcement et prévention
+
+* Restreindre les privilèges de réplication aux seuls DC.
+* Mettre en place une alerte en temps réel sur l’événement 4662 (non-DC).
+* Séparer les comptes d’administration (Tiering AD).
+* Activer Auditing avancé LDAP et Sysmon sur DC et serveurs sensibles.
+* Déployer une solution EDR avec règles sur accès LSASS/DRS/RPC.
+* Appliquer le Least Privilege Model et gérer les comptes sensibles via PAM (Privileged Access Management).
+
+---
+
+## 8. Élément complémentaire : simulation et test de détection
+
+Pour vérifier la détection, simuler un DCSync légitime (en lab) :
+
+'''
+mimikatz # lsadump::dcsync /domain:lab.local /user:krbtgt
+'''
+
+Observer les logs EventID 4662 générés, puis valider la détection via ton SIEM.
+
+---
+
+## 9. Indicateurs techniques (IoC)
+
+| Type      | Exemple                  | Description          |
+| --------- | ------------------------ | -------------------- |
+| Processus | mimikatz.exe, python.exe | Dump AD via Impacket |
+| Réseau    | TCP 135, 389, 445        | RPC/LDAP utilisé     |
+| EventID   | 4662, 4624, 5136         | Opérations LDAP/RPC  |
+| Commande  | lsadump::dcsync          | Pattern typique      |
+| Compte    | Compte admin hors DC     | Acteur suspect       |
+
+---
+
+## 10. Étape finale – Reporting et RETEX
+
+* Documenter l’ensemble des logs, comptes et endpoints impliqués.
+* Évaluer la profondeur de compromission (latéralité, exfiltration).
+* Mettre à jour :
+
+  * Règles SIEM (4662/5136 non-DC)
+  * Règles EDR (lsass access / mimikatz pattern)
+  * Procédure SOC « Credential Theft & Replication Abuse »
+* Diffuser le RETEX à l’équipe IAM / AD Admin pour renforcement des ACL.
+
