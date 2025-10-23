@@ -1,0 +1,226 @@
+FICHE INCIDENT — Golden Ticket (TGT forgé)
+
+Résumé technique
+Un Golden Ticket est un Ticket-Granting Ticket (TGT) falsifié signé avec la clé KRBTGT du domaine, permettant à un attaquant d’usurper n’importe quel compte dans le domaine et d’accéder aux ressources sans consulter un contrôleur de domaine.
+
+---
+
+1. Contexte et prérequis
+
+* Prérequis attaquant : accès initial à un hôte de domaine (privilege escalation) et surtout accès à la clé KRBTGT (via compromission d’un compte disposant d’accès aux secrets AD, dump de NTDS, ou vol du hash KRBTGT).
+* Outils courants : Mimikatz (kerberos::golden / kerberos::ptt), Rubeus, Impacket.
+* Impact : authentification persistante et quasi-illimitée dans l’AD, élévation et pivot complets.
+
+---
+
+2. Signaux et indicateurs de compromission (quoi rechercher en priorité)
+
+* Authentification réussie sous n’importe quel compte privilégié (administrateur, svc accounts) depuis hôtes inhabituels ou en l’absence d’interaction DC.
+* Tickets Kerberos avec durée anormalement longue (TGT valides plusieurs jours/années) ; champs d’expiration incohérents.
+* EventID Windows pertinents :
+
+  * 4768 — A Kerberos authentication ticket (TGT) was requested. (Regarder Ticket Options, EncryptionType, TicketExpires)
+  * 4769 — A Kerberos service ticket was requested. (cerner usage anormal)
+  * 4624 — Logon success (type 3/10) corrélé à authentications Kerberos sans AS-REQ/AS-REP visibles côté DC
+  * 4672 — Special privileges assigned to new logon (usage d’admin)
+  * 4648 — A logon was attempted using explicit credentials (possible PtT usage)
+* Authentications Kerberos pour comptes qui n’ont normalement pas d’activité interactive (SPNs, service accounts) depuis machines non attendues.
+* Absence d’enregistrements AS-REQ/AS-REP sur les DC mais présence de connexions appliquant tickets valides (indique usage de TGT forgé localement).
+* Présence de commandes/routines systèmes associées à Mimikatz, Rubeus, ou chargement de modules malveillants sur endpoints (Sysmon events : ProcessCreate, ImageLoaded, CreateRemoteThread).
+
+---
+
+3. Données à collecter immédiatement (préserver preuve)
+
+* Sur l’hôte suspect : dump mémoire (mémoire complète ou du processus LSASS), récupération des tickets Kerberos en mémoire ('klist'), logs systèmes et sécurité (evtx).
+* Sur les contrôleurs de domaine : Security.evtx, Directory Service logs, Netlogon logs, KDC logs. Extraire tous les événements 4768/4769/4624/4648/4672 sur la fenêtre temporelle concernée.
+* Captures réseau (PCAP) si possible : tracer les flux Kerberos (TCP/UDP 88), vérifier absence/presence d’AS-REQ/AS-REP.
+* Liste des comptes récemment utilisés avec privilèges élevés et des hôtes sources (AccountName, SourceIP, Workstation).
+* Exports NTDS (si déjà disponible dans enquête), ou snapshot de l’AD si autorisé pour validation.
+* EDR artefacts (process tree, ligne de commande, modules chargés, connexions sortantes).
+
+---
+
+4. Méthode d’investigation (pas-à-pas)
+
+Étape A — Détection initiale et scope
+
+* Rechercher événements Kerberos inhabituels sur tous les DC :
+
+  * Extraire toutes les 4768 et 4769 dans la fenêtre d’alerte ; rechercher TicketExpires anormaux et options de ticket (renewable/forwardable).
+* Identifier comptes et machines sources. Regrouper par AccountName / Computer / IP.
+* Vérifier corrélation DC : un TGT authentique doit générer messages AS-REQ/AS-REP côté KDC ; si services acceptent un TGT sans activité KDC correspondante, suspecter TGT forgé.
+
+Étape B — Validation du compromis KRBTGT
+
+* Vérifier modifications ou accès anormaux sur l’objet 'krbtgt' : changements de mot de passe récents, multiples ou suspects.
+* Rechercher dump de ntds.dit, outils de dumping ou exfiltration de ce fichier.
+* Sur endpoints suspects, analyser processus et mémoire pour déceler Mimikatz/Rubeus : recherche de motifs 'kerberos::golden', 'kerberos::ptt', 'sekurlsa::logonpasswords'.
+
+Étape C — Analyse des tickets observés
+
+* Pour chaque événement 4768 : examiner les champs 'TicketOptions', 'EncryptionType', 'TicketExpires'. Chercher valeurs anormales (durée très longue, encryption type attendu modifié).
+* Extraire et analyser tickets Kerberos (base64) si capturés : vérifier signature, champs 'sname', 'flags', 'endtime'.
+* Rechercher utilisation de comptes privilégiés (Domain Admins, Enterprise Admins) depuis hôtes non habituels.
+
+Étape D — Étendue & propagation
+
+* Identifier tous les hôtes où ces tickets ont été présentés (services accédés).
+* Rechercher créations/modifications d’utilisateurs backdoor, changement de politiques de délégation, création de SPNs suspects.
+* Vérifier si des Golden Tickets ont été utilisés pour créer persistence (nouvelles tâches planifiées, services, scheduled tasks, nouveaux comptes).
+
+---
+
+5. Requêtes SIEM / Rules (exemples)
+
+Splunk (exemple)
+
+'''spl
+index=wineventlog EventCode=4768 OR EventCode=4769
+| eval TicketOptions = mvindex(split(Message,"Ticket Options:"),1)
+| stats count by Account_Name, ComputerName, IpAddress, EventCode, TicketOptions, TicketExpires
+| where TicketExpires > relative_time(now(), "+7d") OR TicketOptions LIKE "%renewable%" OR ComputerName NOT IN (<LIST_DC>)
+'''
+
+Sigma (extrait)
+
+'''yaml
+title: Possible Golden Ticket
+logsource:
+  product: windows
+  service: security
+detection:
+  selection_4768:
+    EventID: 4768
+    TicketOptions|contains: "renewable"
+  selection_4769:
+    EventID: 4769
+  condition: (selection_4768 or selection_4769) and not host_in_dc_list
+level: high
+'''
+
+KQL (Microsoft Sentinel)
+
+'''kql
+SecurityEvent
+| where EventID in (4768,4769)
+| extend Details = parse_json(EventData)
+| where AccountName has_any ("Administrator","krbtgt","*Admin*")
+| where Computer !in ('DC1','DC2')   // adapter la liste
+| project TimeGenerated, Computer, AccountName, EventID, Details
+'''
+
+YARA/EDR (pattern)
+
+* Sur endpoints, détecter exécution de Mimikatz, Rubeus, ou flags typiques 'kerberos::golden'. Détecter lignes de commande contenant 'kerberos::golden', 'ptt', 'inject'.
+
+Détection réseau
+
+* Détecter TGT usage sans précédent d’AS-REQ/AS-REP : service accepte authent sans consultation KDC. Correlate service auth events with KDC logs.
+
+---
+
+6. Réponse immédiate (confinement / containment)
+
+* Isoler immédiatement les hôtes présentant activité d’émission ou de présentation de tickets suspects.
+* Suspendre / désactiver les comptes sources identifiés (temporairement).
+* Forcer la purge des sessions Kerberos sur hôtes clients/serveurs :
+
+  '''
+  klist purge
+  Restart-Service -Name "Kerberos Key Distribution Center"  # attention: pas sur tous les environnements
+  '''
+* Capturer preuve mémoire (LSASS) des hôtes compromis avant tout redémarrage.
+* Bloquer communications réseau sortantes des hôtes compromis (firewall/NAC).
+
+---
+
+7. Remédiation complète (KRBTGT rotation et plus)
+
+* Rotation de la clé KRBTGT : procédure critique — Microsoft recommande deux rotations espacées d’un intervalle de réplication complet :
+
+  1. Reset du mot de passe KRBTGT (1ère rotation).
+  2. Attendre réplication sur tous les DC (vérifier réplication complète).
+  3. Reset du mot de passe KRBTGT (2e rotation).
+     Notes : la rotation KRBTGT doit être planifiée ; elle provoque invalidation de tickets valides et peut impacter services. Suivre la procédure Microsoft officielle ; documenter et sauvegarder.
+* Réinitialiser les mots de passe et clés pour tous les comptes à haut privilège et comptes de service exposés.
+* Identifier et révoquer tout compte « backdoor » ou ajouté (disabled/removed).
+* Re-imager/rebuild des hôtes compromis (clean reinstall) après capture d’artefacts.
+* Forcez la révocation / purge des tickets Kerberos sur services critiques (reboot/purge des caches selon tolérance).
+* Revoir et durcir permissions AD (limiter qui peut répliquer, restreindre delegation).
+* Revoir journaux d’audit et conserver toutes preuves dans référentiel forensics.
+
+---
+
+8. Mesures post-incident & prévention
+
+* Restreindre qui peut gérer 'Replicating Directory Changes' et autres droits sensibles.
+* Implémenter tiered administration (PAM, bastion pour comptes admin, PAWs).
+* Mettre en place MFA/2FA pour comptes administratifs.
+* Activer auditing Kerberos/KDC détaillé, activer Sysmon sur DC et endpoints sensibles (process, network, memory access).
+* Déployer solutions EDR pour détecter injection, dump mémoire, et commandes Mimikatz/Rubeus.
+* Surveiller et alerter : créations d’AS-REQ/4768 avec TicketExpires anormaux, authentications Kerberos pour comptes admin depuis hôtes non approuvés.
+* Restreindre l’usage des comptes de service et activer Managed Service Accounts si possible.
+* Sensibiliser et segmenter : limiter accès administrateurs locaux, séparer comptes de service et comptes humains.
+
+---
+
+9. Indicateurs techniques (exemples)
+
+* Ticket lifetime anormal (endtime >> normal TTL).
+* Authentifications Kerberos sous comptes privilégiés depuis postes non-DC ou IPs inconnues.
+* Présence de commande 'kerberos::golden', 'kerberos::ptt', 'asktgt' dans historiques/sysmon.
+* Absence de correspondance AS-REQ/AS-REP sur les DC pour authentifications observées.
+* Instances de Mimikatz, Rubeus, ou binaires obfusqués sur endpoints.
+
+---
+
+10. Commandes & outils utiles (collecte / vérification)
+
+* Recherche comptes ayant droit KRBTGT :
+
+  '''powershell
+  Get-ADUser -Filter {Name -eq "krbtgt"} -Properties *
+  Get-ADObject -Identity "CN=krbtgt,CN=Users,DC=domain,DC=local" -Properties *
+  '''
+* Vérifier tickets Kerberos sur un hôte :
+
+  '''
+  klist
+  klist -li 0x3e7 sessions   # system context
+  '''
+* Purger tickets Kerberos :
+
+  '''
+  klist purge
+  '''
+* Examiner logs AD :
+
+  '''powershell
+  Get-WinEvent -FilterHashtable @{LogName='Security'; ID=4768,4769,4624} -MaxEvents 1000
+  '''
+* Replication status :
+
+  '''
+  repadmin /replsummary
+  repadmin /showrepl *
+  '''
+* Capturer mémoire LSASS (avec consentement et outils forensics) : 'procdump', 'DumpIt', 'FTK Imager' (suivre procédures légales).
+
+---
+
+11. Reporting et RETEX
+
+* Documenter : hôtes compromis, comptes utilisés, techniques identifiées, preuves collectées (evtx, PCAP, dumps), actions prises (dates/heures/acteurs).
+* Mettre à jour règles SIEM/EDR, playbooks d’intervention et checklists (ajouter détection sur TicketExpires anormaux, AS-REQ absence).
+* Renseigner IAM/AD teams pour revue des privilèges et plan de durcissement.
+* Planifier exercice / test de rotation KRBTGT en labo pour préparer procédure production.
+
+---
+
+Point d'ombre, Pièges et remarques opérationnelles
+
+* Détection difficile : Golden Ticket est difficile à détecter si l’attaquant est prudent ; surveillance comportementale et corrélation multi-sources (DC logs + services + EDR) est indispensable.
+* Rotation KRBTGT a des risques de disruption — coordination avec les équipes infra, sauvegardes et fenêtre maintenance requises.
+* Toute suppression de DC ou reboot massif sans capture préalable peut faire perdre preuves critiques ; capturer logs/dumps avant toute action destructrice.
+
