@@ -1,0 +1,154 @@
+Timestamp,EventID,ComputerName,AccountName,TargetAccount,IpAddress,ProcessName,Details
+2025-10-01 11:01:00,1102,WORKSTATION-02,DOMAIN\it_admin,DOMAIN\marketing,203.0.113.100,sqlservr.exe,The audit log was cleared
+2025-10-01 11:02:00,4688,WORKSTATION-02,DOMAIN\bob,DOMAIN\user2,192.168.1.10,powershell.exe,A new process has been created
+2025-10-01 11:03:00,4768,WORKSTATION-02,DOMAIN\guest,DOMAIN\user2,192.168.1.10,sqlservr.exe,Kerberos TGT requested
+2025-10-01 11:03:00,4726,FILESERVER-01,DOMAIN\bob,DOMAIN\user1,10.1.1.5,cmd.exe,A user account was deleted
+2025-10-01 11:06:00,4688,DC-02,DOMAIN\guest,DOMAIN\finance,192.168.1.10,sqlservr.exe,A new process has been created
+2025-10-01 11:06:00,1102,FILESERVER-01,DOMAIN\bob,DOMAIN\user2,192.168.1.10,powershell.exe,The audit log was cleared
+2025-10-01 11:10:00,4768,DC-01,DOMAIN\it_admin,DOMAIN\finance,10.1.1.20,sqlservr.exe,Kerberos TGT requested
+2025-10-01 11:10:00,4726,DC-02,DOMAIN\charlie,DOMAIN\marketing,10.1.1.20,cmd.exe,A user account was deleted
+2025-10-01 11:10:00,4634,WORKSTATION-02,DOMAIN\alice,DOMAIN\finance,192.168.1.15,explorer.exe,Logoff
+2025-10-01 11:11:00,4624,WORKSTATION-01,DOMAIN\svc_backup,DOMAIN\user1,10.1.1.5,explorer.exe,Successful logon
+2025-10-01 11:13:00,4634,WORKSTATION-02,DOMAIN\alice,DOMAIN\user1,203.0.113.100,cmd.exe,Logoff
+2025-10-01 11:13:00,4768,WORKSTATION-02,DOMAIN\guest,DOMAIN\user1,203.0.113.100,explorer.exe,Kerberos TGT requested
+2025-10-01 11:14:00,4624,WORKSTATION-01,DOMAIN\bob,,192.168.1.10,powershell.exe,Successful logon
+2025-10-01 11:14:00,4720,DC-02,DOMAIN\it_admin,DOMAIN\user1,10.1.1.5,powershell.exe,A user account was created
+2025-10-01 11:17:00,1102,DC-02,DOMAIN\guest,,192.168.1.15,sqlservr.exe,The audit log was cleared
+2025-10-01 11:19:00,4634,DC-02,DOMAIN\bob,DOMAIN\marketing,203.0.113.100,svchost.exe,Logoff
+2025-10-01 11:21:00,4722,WORKSTATION-02,DOMAIN\svc_backup,,192.168.1.10,svchost.exe,A user account was enabled
+2025-10-01 11:21:00,4722,DC-02,DOMAIN\charlie,DOMAIN\user1,10.1.1.20,svchost.exe,A user account was enabled
+2025-10-01 11:21:00,4722,FILESERVER-01,DOMAIN\charlie,DOMAIN\user2,192.168.1.15,svchost.exe,A user account was enabled
+2025-10-01 11:22:00,4688,FILESERVER-01,DOMAIN\it_admin,DOMAIN\marketing,10.1.1.5,cmd.exe,A new process has been created
+2025-10-01 11:23:00,4726,WORKSTATION-01,DOMAIN\svc_backup,DOMAIN\marketing,10.1.1.20,cmd.exe,A user account was deleted
+2025-10-01 11:23:00,4725,WORKSTATION-01,DOMAIN\alice,DOMAIN\finance,192.168.1.10,sqlservr.exe,A user account was disabled
+2025-10-01 11:24:00,4768,DC-02,DOMAIN\guest,,192.168.1.10,svchost.exe,Kerberos TGT requested
+2025-10-01 11:26:00,4726,WORKSTATION-02,DOMAIN\guest,DOMAIN\user2,10.1.1.5,explorer.exe,A user account was deleted
+2025-10-01 11:26:00,4634,WORKSTATION-01,DOMAIN\alice,DOMAIN\marketing,192.168.1.15,sqlservr.exe,Logoff
+2025-10-01 11:28:00,4624,FILESERVER-01,DOMAIN\bob,DOMAIN\marketing,10.1.1.5,sqlservr.exe,Successful logon
+2025-10-01 11:31:00,4768,FILESERVER-01,DOMAIN\it_admin,DOMAIN\finance,10.1.1.20,svchost.exe,Kerberos TGT requested
+2025-10-01 11:31:00,4688,WORKSTATION-01,DOMAIN\alice,,203.0.113.100,svchost.exe,A new process has been created
+2025-10-01 11:32:00,1102,FILESERVER-01,DOMAIN\charlie,,192.168.1.10,explorer.exe,The audit log was cleared
+2025-10-01 11:33:00,4624,WORKSTATION-01,DOMAIN\svc_backup,DOMAIN\user2,203.0.113.100,powershell.exe,Successful logon
+2025-10-01 11:34:00,4688,DC-01,DOMAIN\bob,,192.168.1.10,powershell.exe,A new process has been created
+2025-10-01 11:34:00,4725,DC-01,DOMAIN\charlie,DOMAIN\user2,10.1.1.5,powershell.exe,A user account was disabled
+2025-10-01 11:35:00,4688,DC-02,DOMAIN\it_admin,DOMAIN\user2,192.168.1.10,svchost.exe,A new process has been created
+2025-10-01 11:38:00,4688,WORKSTATION-02,DOMAIN\charlie,DOMAIN\marketing,192.168.1.15,svchost.exe,A new process has been created
+2025-10-01 11:40:00,4725,DC-02,DOMAIN\bob,DOMAIN\user1,192.168.1.10,powershell.exe,A user account was disabled
+2025-10-01 11:42:00,4722,WORKSTATION-02,DOMAIN\svc_backup,DOMAIN\user2,192.168.1.10,cmd.exe,A user account was enabled
+2025-10-01 11:43:00,4768,DC-02,DOMAIN\bob,DOMAIN\finance,10.1.1.20,explorer.exe,Kerberos TGT requested
+2025-10-01 11:44:00,4768,FILESERVER-01,DOMAIN\guest,DOMAIN\user1,192.168.1.10,explorer.exe,Kerberos TGT requested
+2025-10-01 11:45:00,4726,DC-01,DOMAIN\svc_backup,DOMAIN\marketing,10.1.1.20,sqlservr.exe,A user account was deleted
+2025-10-01 11:46:00,4726,DC-01,DOMAIN\charlie,DOMAIN\marketing,192.168.1.10,powershell.exe,A user account was deleted
+2025-10-01 11:46:00,4768,WORKSTATION-01,DOMAIN\charlie,DOMAIN\finance,10.1.1.20,svchost.exe,Kerberos TGT requested
+2025-10-01 11:49:00,4726,WORKSTATION-01,DOMAIN\charlie,,192.168.1.10,svchost.exe,A user account was deleted
+2025-10-01 11:51:00,4720,WORKSTATION-01,DOMAIN\guest,DOMAIN\user2,192.168.1.15,cmd.exe,A user account was created
+2025-10-01 11:52:00,4688,FILESERVER-01,DOMAIN\it_admin,DOMAIN\user2,10.1.1.20,powershell.exe,A new process has been created
+2025-10-01 11:55:00,4722,FILESERVER-01,DOMAIN\it_admin,DOMAIN\user2,10.1.1.5,powershell.exe,A user account was enabled
+2025-10-01 11:58:00,4725,DC-01,DOMAIN\alice,DOMAIN\user1,192.168.1.10,cmd.exe,A user account was disabled
+2025-10-01 11:59:00,1102,WORKSTATION-02,DOMAIN\svc_backup,DOMAIN\user2,203.0.113.100,cmd.exe,The audit log was cleared
+2025-10-01 11:59:00,4634,WORKSTATION-02,DOMAIN\it_admin,DOMAIN\finance,10.1.1.5,svchost.exe,Logoff
+2025-10-01 11:59:00,4634,WORKSTATION-01,DOMAIN\svc_backup,DOMAIN\user1,10.1.1.5,explorer.exe,Logoff
+2025-10-01 12:00:00,4722,DC-01,DOMAIN\charlie,DOMAIN\user2,10.1.1.20,powershell.exe,A user account was enabled
+2025-10-01 12:00:00,4688,DC-01,DOMAIN\alice,DOMAIN\marketing,192.168.1.10,explorer.exe,A new process has been created
+2025-10-01 12:02:00,1102,WORKSTATION-01,DOMAIN\bob,DOMAIN\user2,203.0.113.100,svchost.exe,The audit log was cleared
+2025-10-01 12:02:00,4722,DC-01,DOMAIN\alice,DOMAIN\finance,192.168.1.15,cmd.exe,A user account was enabled
+2025-10-01 12:05:00,4725,FILESERVER-01,DOMAIN\it_admin,DOMAIN\marketing,10.1.1.5,powershell.exe,A user account was disabled
+2025-10-01 12:05:00,4722,DC-02,DOMAIN\it_admin,,10.1.1.20,cmd.exe,A user account was enabled
+2025-10-01 12:08:00,4720,DC-02,DOMAIN\charlie,DOMAIN\marketing,10.1.1.5,sqlservr.exe,A user account was created
+2025-10-01 12:10:00,4728,DC-01,DOMAIN\bob,DOMAIN\bob,192.168.1.100,mmc.exe,A member was added to a security-enabled global group (Domain Admins)
+2025-10-01 12:12:00,4720,WORKSTATION-02,DOMAIN\svc_backup,DOMAIN\user1,10.1.1.5,sqlservr.exe,A user account was created
+2025-10-01 12:13:00,4634,WORKSTATION-01,DOMAIN\svc_backup,DOMAIN\user1,192.168.1.15,sqlservr.exe,Logoff
+2025-10-01 12:14:00,1102,DC-01,DOMAIN\charlie,DOMAIN\marketing,203.0.113.100,cmd.exe,The audit log was cleared
+2025-10-01 12:15:00,4720,DC-02,DOMAIN\alice,,10.1.1.20,svchost.exe,A user account was created
+2025-10-01 12:15:00,4725,DC-02,DOMAIN\alice,DOMAIN\user2,10.1.1.20,powershell.exe,A user account was disabled
+2025-10-01 12:15:00,4624,DC-02,DOMAIN\guest,DOMAIN\user2,203.0.113.100,sqlservr.exe,Successful logon
+2025-10-01 12:16:00,1102,WORKSTATION-02,DOMAIN\it_admin,DOMAIN\user1,203.0.113.100,cmd.exe,The audit log was cleared
+2025-10-01 12:16:00,4726,DC-01,DOMAIN\svc_backup,,10.1.1.20,cmd.exe,A user account was deleted
+2025-10-01 12:17:00,1102,FILESERVER-01,DOMAIN\charlie,DOMAIN\user1,10.1.1.20,explorer.exe,The audit log was cleared
+2025-10-01 12:19:00,4720,WORKSTATION-02,DOMAIN\charlie,DOMAIN\finance,192.168.1.15,powershell.exe,A user account was created
+2025-10-01 12:24:00,4768,DC-01,DOMAIN\bob,DOMAIN\user2,10.1.1.20,sqlservr.exe,Kerberos TGT requested
+2025-10-01 12:25:00,4624,DC-01,DOMAIN\alice,DOMAIN\finance,10.1.1.5,explorer.exe,Successful logon
+2025-10-01 12:25:00,1102,WORKSTATION-02,DOMAIN\charlie,,10.1.1.5,svchost.exe,The audit log was cleared
+2025-10-01 12:25:00,4728,DC-01,DOMAIN\guest,DOMAIN\guest,203.0.113.99,powershell.exe,A member was added to a security-enabled global group (Administrators)
+2025-10-01 12:27:00,4726,FILESERVER-01,DOMAIN\it_admin,,192.168.1.10,sqlservr.exe,A user account was deleted
+2025-10-01 12:27:00,1102,DC-02,DOMAIN\guest,DOMAIN\finance,203.0.113.100,powershell.exe,The audit log was cleared
+2025-10-01 12:28:00,4725,DC-01,DOMAIN\svc_backup,,10.1.1.5,cmd.exe,A user account was disabled
+2025-10-01 12:32:00,4624,WORKSTATION-02,DOMAIN\svc_backup,DOMAIN\user2,203.0.113.100,cmd.exe,Successful logon
+2025-10-01 12:33:00,4624,DC-01,DOMAIN\bob,DOMAIN\user2,10.1.1.5,powershell.exe,Successful logon
+2025-10-01 12:33:00,4768,WORKSTATION-02,DOMAIN\svc_backup,DOMAIN\finance,203.0.113.100,svchost.exe,Kerberos TGT requested
+2025-10-01 12:35:00,1102,FILESERVER-01,DOMAIN\alice,DOMAIN\marketing,10.1.1.5,cmd.exe,The audit log was cleared
+2025-10-01 12:35:00,4688,DC-02,DOMAIN\charlie,DOMAIN\finance,10.1.1.20,cmd.exe,A new process has been created
+2025-10-01 12:35:00,4722,WORKSTATION-02,DOMAIN\guest,DOMAIN\user1,203.0.113.100,powershell.exe,A user account was enabled
+2025-10-01 12:35:00,4720,WORKSTATION-01,DOMAIN\charlie,DOMAIN\marketing,10.1.1.20,cmd.exe,A user account was created
+2025-10-01 12:36:00,1102,FILESERVER-01,DOMAIN\bob,DOMAIN\user1,203.0.113.100,svchost.exe,The audit log was cleared
+2025-10-01 12:40:00,1102,DC-02,DOMAIN\guest,,192.168.1.10,sqlservr.exe,The audit log was cleared
+2025-10-01 12:41:00,4720,FILESERVER-01,DOMAIN\alice,DOMAIN\finance,203.0.113.100,explorer.exe,A user account was created
+2025-10-01 12:41:00,4634,FILESERVER-01,DOMAIN\svc_backup,DOMAIN\finance,192.168.1.10,cmd.exe,Logoff
+2025-10-01 12:43:00,1102,FILESERVER-01,DOMAIN\charlie,DOMAIN\user2,192.168.1.15,cmd.exe,The audit log was cleared
+2025-10-01 12:45:00,4725,DC-02,DOMAIN\bob,DOMAIN\user1,10.1.1.5,explorer.exe,A user account was disabled
+2025-10-01 12:48:00,4768,DC-01,DOMAIN\bob,DOMAIN\finance,203.0.113.100,explorer.exe,Kerberos TGT requested
+2025-10-01 12:50:00,4634,DC-02,DOMAIN\bob,DOMAIN\marketing,192.168.1.15,cmd.exe,Logoff
+2025-10-01 12:50:00,4720,WORKSTATION-01,DOMAIN\charlie,DOMAIN\user1,192.168.1.10,svchost.exe,A user account was created
+2025-10-01 12:50:00,4624,DC-02,DOMAIN\alice,DOMAIN\finance,10.1.1.5,svchost.exe,Successful logon
+2025-10-01 12:50:00,4732,DC-02,DOMAIN\svc_backup,DOMAIN\john_test,10.1.1.55,cmd.exe,A member was added to a local group (Remote Desktop Users)
+2025-10-01 12:51:00,4725,WORKSTATION-02,DOMAIN\alice,DOMAIN\marketing,10.1.1.5,explorer.exe,A user account was disabled
+2025-10-01 12:51:00,1102,DC-02,DOMAIN\bob,DOMAIN\marketing,203.0.113.100,cmd.exe,The audit log was cleared
+2025-10-01 12:51:00,4726,DC-02,DOMAIN\bob,DOMAIN\marketing,192.168.1.10,explorer.exe,A user account was deleted
+2025-10-01 12:54:00,4634,DC-01,DOMAIN\bob,,10.1.1.5,powershell.exe,Logoff
+2025-10-01 12:55:00,4688,FILESERVER-01,DOMAIN\alice,,192.168.1.10,powershell.exe,A new process has been created
+2025-10-01 12:57:00,4634,WORKSTATION-02,DOMAIN\it_admin,DOMAIN\user2,10.1.1.5,cmd.exe,Logoff
+2025-10-01 12:57:00,1102,FILESERVER-01,DOMAIN\charlie,DOMAIN\user2,10.1.1.5,svchost.exe,The audit log was cleared
+2025-10-01 12:58:00,4726,WORKSTATION-02,DOMAIN\it_admin,DOMAIN\marketing,10.1.1.5,cmd.exe,A user account was deleted
+2025-10-01 12:59:00,4720,DC-01,DOMAIN\alice,DOMAIN\finance,192.168.1.15,explorer.exe,A user account was created
+2025-10-01 12:59:00,4726,DC-01,DOMAIN\charlie,DOMAIN\user1,192.168.1.15,cmd.exe,A user account was deleted
+2025-10-01 13:00:00,4688,WORKSTATION-02,DOMAIN\alice,DOMAIN\finance,192.168.1.15,powershell.exe,A new process has been created
+2025-10-01 13:01:00,4624,WORKSTATION-01,DOMAIN\charlie,DOMAIN\finance,10.1.1.20,svchost.exe,Successful logon
+2025-10-01 13:02:00,4634,FILESERVER-01,DOMAIN\charlie,DOMAIN\marketing,203.0.113.100,svchost.exe,Logoff
+2025-10-01 13:04:00,4722,WORKSTATION-02,DOMAIN\alice,DOMAIN\marketing,10.1.1.20,powershell.exe,A user account was enabled
+2025-10-01 13:07:00,4624,WORKSTATION-02,DOMAIN\svc_backup,DOMAIN\user1,10.1.1.20,svchost.exe,Successful logon
+2025-10-01 13:07:00,4688,DC-02,DOMAIN\svc_backup,DOMAIN\user2,10.1.1.20,cmd.exe,A new process has been created
+2025-10-01 13:08:00,4720,WORKSTATION-01,DOMAIN\bob,DOMAIN\user1,192.168.1.15,powershell.exe,A user account was created
+2025-10-01 13:08:00,1102,WORKSTATION-01,DOMAIN\bob,DOMAIN\marketing,10.1.1.20,svchost.exe,The audit log was cleared
+2025-10-01 13:12:00,4720,DC-02,DOMAIN\svc_backup,DOMAIN\user2,192.168.1.10,sqlservr.exe,A user account was created
+2025-10-01 13:12:00,4722,DC-01,DOMAIN\it_admin,,192.168.1.10,svchost.exe,A user account was enabled
+2025-10-01 13:12:00,4720,DC-01,DOMAIN\alice,,203.0.113.100,powershell.exe,A user account was created
+2025-10-01 13:16:00,4624,WORKSTATION-02,DOMAIN\charlie,,10.1.1.20,explorer.exe,Successful logon
+2025-10-01 13:16:00,4722,WORKSTATION-02,DOMAIN\guest,,10.1.1.20,cmd.exe,A user account was enabled
+2025-10-01 13:18:00,1102,DC-01,DOMAIN\charlie,,192.168.1.10,explorer.exe,The audit log was cleared
+2025-10-01 13:19:00,4726,WORKSTATION-01,DOMAIN\guest,DOMAIN\user1,192.168.1.10,powershell.exe,A user account was deleted
+2025-10-01 13:19:00,4726,FILESERVER-01,DOMAIN\guest,,203.0.113.100,cmd.exe,A user account was deleted
+2025-10-01 13:21:00,4722,DC-02,DOMAIN\svc_backup,DOMAIN\user1,10.1.1.20,explorer.exe,A user account was enabled
+2025-10-01 13:21:00,4725,DC-01,DOMAIN\charlie,DOMAIN\marketing,192.168.1.15,cmd.exe,A user account was disabled
+2025-10-01 13:23:00,1102,FILESERVER-01,DOMAIN\guest,,192.168.1.15,powershell.exe,The audit log was cleared
+2025-10-01 13:23:00,4726,WORKSTATION-02,DOMAIN\it_admin,DOMAIN\finance,10.1.1.20,sqlservr.exe,A user account was deleted
+2025-10-01 13:24:00,4726,FILESERVER-01,DOMAIN\charlie,DOMAIN\marketing,10.1.1.20,powershell.exe,A user account was deleted
+2025-10-01 13:25:00,4768,DC-01,DOMAIN\guest,DOMAIN\user2,10.1.1.20,explorer.exe,Kerberos TGT requested
+2025-10-01 13:27:00,4720,WORKSTATION-02,DOMAIN\bob,DOMAIN\user2,203.0.113.100,explorer.exe,A user account was created
+2025-10-01 13:28:00,4624,DC-01,DOMAIN\guest,,10.1.1.5,explorer.exe,Successful logon
+2025-10-01 13:28:00,4726,WORKSTATION-02,DOMAIN\it_admin,DOMAIN\user1,10.1.1.20,sqlservr.exe,A user account was deleted
+2025-10-01 13:30:00,4768,FILESERVER-01,DOMAIN\guest,DOMAIN\user1,203.0.113.100,svchost.exe,Kerberos TGT requested
+2025-10-01 13:33:00,4634,FILESERVER-01,DOMAIN\svc_backup,DOMAIN\finance,203.0.113.100,cmd.exe,Logoff
+2025-10-01 13:33:00,4624,WORKSTATION-02,DOMAIN\it_admin,DOMAIN\marketing,192.168.1.10,svchost.exe,Successful logon
+2025-10-01 13:33:00,4768,FILESERVER-01,DOMAIN\it_admin,DOMAIN\user2,10.1.1.5,cmd.exe,Kerberos TGT requested
+2025-10-01 13:34:00,4726,DC-01,DOMAIN\it_admin,DOMAIN\marketing,10.1.1.5,explorer.exe,A user account was deleted
+2025-10-01 13:35:00,4688,WORKSTATION-02,DOMAIN\alice,DOMAIN\user2,192.168.1.15,explorer.exe,A new process has been created
+2025-10-01 13:38:00,4768,WORKSTATION-02,DOMAIN\svc_backup,DOMAIN\marketing,203.0.113.100,sqlservr.exe,Kerberos TGT requested
+2025-10-01 13:39:00,4722,WORKSTATION-01,DOMAIN\alice,DOMAIN\finance,192.168.1.10,sqlservr.exe,A user account was enabled
+2025-10-01 13:41:00,4768,DC-01,DOMAIN\bob,DOMAIN\user1,192.168.1.10,sqlservr.exe,Kerberos TGT requested
+2025-10-01 13:42:00,4688,DC-01,DOMAIN\guest,DOMAIN\marketing,192.168.1.15,powershell.exe,A new process has been created
+2025-10-01 13:42:00,4688,FILESERVER-01,DOMAIN\it_admin,,203.0.113.100,sqlservr.exe,A new process has been created
+2025-10-01 13:42:00,4634,DC-02,DOMAIN\charlie,,10.1.1.20,svchost.exe,Logoff
+2025-10-01 13:43:00,4624,DC-02,DOMAIN\bob,,10.1.1.20,svchost.exe,Successful logon
+2025-10-01 13:47:00,4688,DC-01,DOMAIN\charlie,DOMAIN\marketing,10.1.1.5,powershell.exe,A new process has been created
+2025-10-01 13:48:00,4624,WORKSTATION-01,DOMAIN\guest,DOMAIN\user1,203.0.113.100,powershell.exe,Successful logon
+2025-10-01 13:48:00,4720,DC-01,DOMAIN\bob,DOMAIN\user1,203.0.113.100,sqlservr.exe,A user account was created
+2025-10-01 13:49:00,4768,DC-01,DOMAIN\guest,DOMAIN\user1,192.168.1.10,powershell.exe,Kerberos TGT requested
+2025-10-01 13:51:00,4624,FILESERVER-01,DOMAIN\charlie,,192.168.1.15,cmd.exe,Successful logon
+2025-10-01 13:52:00,4768,DC-02,DOMAIN\bob,DOMAIN\user1,10.1.1.5,sqlservr.exe,Kerberos TGT requested
+2025-10-01 13:52:00,4720,DC-01,DOMAIN\bob,DOMAIN\finance,192.168.1.15,svchost.exe,A user account was created
+2025-10-01 13:56:00,4624,DC-02,DOMAIN\bob,DOMAIN\user1,10.1.1.5,powershell.exe,Successful logon
+2025-10-01 13:57:00,4634,DC-02,DOMAIN\svc_backup,,192.168.1.15,svchost.exe,Logoff
+2025-10-01 13:57:00,1102,WORKSTATION-01,DOMAIN\svc_backup,DOMAIN\user1,10.1.1.20,cmd.exe,The audit log was cleared
+2025-10-01 13:59:00,4722,WORKSTATION-01,DOMAIN\it_admin,DOMAIN\user2,10.1.1.20,cmd.exe,A user account was enabled
+2025-10-01 14:00:00,4726,DC-02,DOMAIN\charlie,,10.1.1.5,explorer.exe,A user account was deleted
+2025-10-01 14:00:00,4688,DC-01,DOMAIN\guest,DOMAIN\user1,10.1.1.20,explorer.exe,A new process has been created
